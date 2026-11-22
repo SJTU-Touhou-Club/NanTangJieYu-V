@@ -720,9 +720,15 @@
     elements.resultEyebrow.textContent = `「${actionResult.region_name}」· ${actionResult.interaction_name}`;
     if (actionResult.character && actionResult.character.id) {
       elements.resultCharacterBox.classList.remove('hidden');
-      elements.resultCharacterImg.src = NTJ.characterImage(actionResult.character.id);
-      elements.resultCharacterImg.onerror = () => elements.resultCharacterBox.classList.add('hidden');
       elements.resultCharacterName.textContent = actionResult.character.name || '';
+      const portrait = elements.resultCharacterImg;
+      const frame = portrait.parentElement;
+      frame.classList.add('hidden');
+      portrait.onload = () => frame.classList.remove('hidden');
+      portrait.src = NTJ.characterImage(actionResult.character.id);
+      if (portrait.complete && portrait.naturalWidth > 0) {
+        frame.classList.remove('hidden');
+      }
     } else {
       elements.resultCharacterBox.classList.add('hidden');
     }
