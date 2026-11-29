@@ -10,12 +10,12 @@ const { createApp, startServer } = require('../../server/index');
 const { SESSION_COOKIE } = require('../../shared/constants');
 const { createFixture } = require('../helpers/fixture');
 
-function arcadeBoards(now) {
+function arcadeBoards() {
   const boards = [];
   for (const mode of ['spring', 'summer', 'autumn', 'winter', 'boundary', 'frost', 'storehouse', 'crossroads']) {
     boards.push({ game: 'puzzle', mode });
   }
-  for (const mode of ['normal', 'expert']) {
+  for (const mode of ['normal', 'expert', 'normal-v2', 'expert-v2', 'lunatic-v2']) {
     boards.push({ game: 'danmaku', mode });
   }
   for (const song of ['four-seasons', 'hidden-star']) {
@@ -25,7 +25,6 @@ function arcadeBoards(now) {
       }
     }
   }
-  boards.push({ game: 'dye', mode: new Date(now + 8 * 3600000).toISOString().slice(0, 10) });
   return boards;
 }
 
@@ -34,13 +33,13 @@ test('bans remove players from every fishing and arcade board and refill continu
   const fixture = createFixture({ userCount: 32, now: Math.floor(now / 1000) });
   const users = fixture.registered;
   const top = users[0];
-  const boards = arcadeBoards(now);
+  const boards = arcadeBoards();
   const bestLength = '90071992547409931234';
   const totalLength = '90071992547409939999';
 
-  function scoreEntries(game) {
+  function scoreEntries() {
     return Object.fromEntries(users.map((user, index) => [
-      user.id, { score: (game === 'dye' ? 90 : 10000) - index, at: now - index }
+      user.id, { score: 10000 - index, at: now - index }
     ]));
   }
 
@@ -58,7 +57,7 @@ test('bans remove players from every fishing and arcade board and refill continu
     };
   }
   for (const { game, mode } of boards) {
-    fixture.state.arcade_scores[`${game}:${mode}`] = scoreEntries(game);
+    fixture.state.arcade_scores[`${game}:${mode}`] = scoreEntries();
   }
 
   const sessionFor = user => Object.entries(fixture.state.sessions)
@@ -104,23 +103,6 @@ test('bans remove players from every fishing and arcade board and refill continu
   const login = await request('POST', '/api/admin/login', { body: { password: 'ban-rankings-test' } });
   assert.equal(login.status, 200);
   const adminCookie = login.headers.get('set-cookie').split(';')[0];
-
-  // Apply the same ban contract to newer modes when this deployment exposes them.
-  // Legacy boards are always checked independently of the newer game's support.
-  const extraBoards = [];
-  for (const mode of ['normal-v2', 'expert-v2', 'lunatic-v2']) {
-    const probe = await request('GET', `/api/arcade/leaderboard?game=danmaku&mode=${mode}`);
-    assert.ok(probe.status === 200 || probe.status === 400);
-    if (probe.status === 200) extraBoards.push({ game: 'danmaku', mode });
-  }
-  if (extraBoards.length) {
-    await app.store.transact(state => {
-      for (const { game, mode } of extraBoards) {
-        state.arcade_scores[`${game}:${mode}`] = scoreEntries(game);
-      }
-    });
-    boards.push(...extraBoards);
-  }
 
   async function assertFishingBoards(expectedUsers) {
     const expectedNames = expectedUsers.slice(0, 30).map(user => user.display_name);

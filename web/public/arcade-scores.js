@@ -28,7 +28,6 @@
 
   function formatScore(game, score) {
     if (game === 'puzzle') return `${100000 - score} 步`;
-    if (game === 'dye') return `${100 - score} 步`;
     return `${new Intl.NumberFormat('zh-CN').format(score)} 分`;
   }
 

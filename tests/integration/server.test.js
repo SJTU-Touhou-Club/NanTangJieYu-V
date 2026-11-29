@@ -445,6 +445,34 @@ describe('HTTP integration: full event journey', () => {
     assert.equal(shortBoard.json.rows[0].score, shortChart.score);
   });
 
+  it('removed dye page and scoreboard are unavailable while supported games still record scores', async () => {
+    const page = await request('GET', '/dye.html');
+    assert.equal(page.status, 404);
+
+    const dyeMode = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+    const previousScores = structuredClone(app.store.getLatest().arcade_scores);
+    const removedBoard = await request('GET', `/api/arcade/leaderboard?game=dye&mode=${dyeMode}`);
+    assert.equal(removedBoard.status, 400);
+    assert.equal(removedBoard.json.error, 'BAD_REQUEST');
+    const removedScore = await request('POST', '/api/arcade/score', {
+      body: { game: 'dye', mode: dyeMode, score: 90 },
+      headers: { Cookie: playerACookie }
+    });
+    assert.equal(removedScore.status, 400);
+    assert.equal(removedScore.json.error, 'BAD_REQUEST');
+    assert.deepEqual(app.store.getLatest().arcade_scores, previousScores);
+
+    const supportedScore = await request('POST', '/api/arcade/score', {
+      body: { game: 'puzzle', mode: 'spring', score: 99999 },
+      headers: { Cookie: playerACookie }
+    });
+    assert.equal(supportedScore.status, 200);
+    assert.equal(supportedScore.json.improved, true);
+    const supportedBoard = await request('GET', '/api/arcade/leaderboard?game=puzzle&mode=spring');
+    assert.equal(supportedBoard.status, 200);
+    assert.deepEqual(supportedBoard.json.rows.map(({ rank, score }) => ({ rank, score })), [{ rank: 1, score: 99999 }]);
+  });
+
   it('restart keeps the state (persistence)', async () => {
     const stateBefore = (await request('GET', '/api/public/state')).json;
     await new Promise((resolve) => server.close(resolve));

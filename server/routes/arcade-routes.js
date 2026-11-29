@@ -6,19 +6,13 @@ const { getSessionUser } = require('../domain/players');
 const { sendPersistenceError } = require('./player-routes');
 const { memo } = require('../state-cache');
 
-const DAY = 86400000;
 const puzzleLevels = new Set(['spring', 'summer', 'autumn', 'winter', 'boundary', 'frost', 'storehouse', 'crossroads']);
 
-function shanghaiDate(now) {
-  return new Date(now + 8 * 3600000).toISOString().slice(0, 10);
-}
-
-function scoreLimit(game, mode, now) {
+function scoreLimit(game, mode) {
   if (typeof mode !== 'string' || mode.length > 40) return 0;
   if (game === 'puzzle' && puzzleLevels.has(mode)) return 99999;
   // 新玩法独立计分，保留旧榜单以兼容旧页面和已有成绩。
   if (game === 'danmaku' && ['normal', 'expert', 'normal-v2', 'expert-v2', 'lunatic-v2'].includes(mode)) return 20000;
-  if (game === 'dye' && mode === shanghaiDate(now)) return 99;
   if (game === 'rhythm' && /^(four-seasons|hidden-star)-(normal|hard|expert|master|lunatic)-(original(?:-3m)?|practice)$/.test(mode)) return 10000;
   return 0;
 }
@@ -36,7 +30,7 @@ function registerRoutes(router, { store }) {
     res.setHeader('Cache-Control', 'no-store');
     const game = query.get('game');
     const mode = query.get('mode');
-    if (!scoreLimit(game, mode, Date.now())) {
+    if (!scoreLimit(game, mode)) {
       return sendJson(res, 400, { error: 'BAD_REQUEST', message: '这个榜单已结束或不存在。' });
     }
     sendJson(res, 200, { rows: leaderboard(store.getLatest(), `${game}:${mode}`) });
@@ -49,7 +43,7 @@ function registerRoutes(router, { store }) {
     const { game, mode, score } = body || {};
     const session = getCookie(req, SESSION_COOKIE);
     const now = Date.now();
-    const max = scoreLimit(game, mode, now);
+    const max = scoreLimit(game, mode);
     if (!Number.isInteger(score) || score < 1 || score > max) {
       return sendJson(res, 400, { error: 'BAD_REQUEST', message: '成绩不在本榜单的范围内。' });
     }
@@ -65,12 +59,6 @@ function registerRoutes(router, { store }) {
           return store.abort({ status: 200, improved: false, best: previous.score });
         }
         board[user.id] = { score, at: now };
-        if (game === 'dye') {
-          const cutoff = `dye:${shanghaiDate(now - 30 * DAY)}`;
-          for (const old of Object.keys(state.arcade_scores)) {
-            if (old.startsWith('dye:') && old < cutoff) delete state.arcade_scores[old];
-          }
-        }
         return { status: 200, improved: true, best: score };
       });
       const { status, ...payload } = result;

@@ -19,7 +19,7 @@ const seconds = Number(args.seconds || 180);
 if (!Number.isInteger(port) || port < 1024 || port > 65535 || !Number.isFinite(seconds) || seconds < 10 || seconds > 1800) throw new Error('Invalid port/duration');
 const ADMIN_PASSWORD = 'mixed-local-test-only';
 const PLAYER_PASSWORD = 'loadtest1234';
-const distribution = { fx: 40, campus: 35, fishing: 25, danmaku: 20, puzzle: 15, dye: 15 };
+const distribution = { fx: 45, campus: 35, fishing: 30, danmaku: 25, puzzle: 15 };
 
 async function serve() {
   const { createApp, startServer } = require('../server');
@@ -117,7 +117,7 @@ async function exercise() {
   async function setPhase(name) { await request(`/__loadtest/phase?name=${encodeURIComponent(name)}`, { category: 'control' }); phase = name; console.log(`PHASE ${name}`); }
   const groups = Object.entries(distribution).flatMap(([group, count]) => Array(count).fill(group));
   const actors = groups.map((group, i) => ({ index: i, group, name: `压测${String(i + 1).padStart(3, '0')}`, cookie: '', count: 0 }));
-  const pages = { fx: '/fx.html', campus: '/', fishing: '/fishing.html', danmaku: '/danmaku.html', puzzle: '/puzzle.html', dye: '/dye.html' };
+  const pages = { fx: '/fx.html', campus: '/', fishing: '/fishing.html', danmaku: '/danmaku.html', puzzle: '/puzzle.html' };
   let admin;
   try {
     admin = (await request('/api/admin/login', { body: { password: ADMIN_PASSWORD } })).cookie;
@@ -154,9 +154,8 @@ async function exercise() {
       }
       return { controls, ticks: state.tick };
     }
-    const dateMode = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
     const danmakuMode = fs.readFileSync(path.join(root, 'web/public/danmaku.js'), 'utf8').includes('-v2') ? 'normal-v2' : 'normal';
-    function board(actor) { return actor.group === 'danmaku' ? danmakuMode : actor.group === 'puzzle' ? 'spring' : dateMode; }
+    function board(actor) { return actor.group === 'danmaku' ? danmakuMode : 'spring'; }
     async function play(actor, elapsed) {
       const cookie = actor.cookie;
       if (actor.group === 'fx') {
@@ -198,14 +197,14 @@ async function exercise() {
         await request(`/api/arcade/leaderboard?game=${actor.group}&mode=${mode}`, { cookie, category: `${actor.group}-board` });
         if (elapsed >= (actor.nextAction || 0)) {
           actor.nextAction = elapsed + 30000; actor.count++;
-          const score = actor.group === 'puzzle' ? 99900 + Math.min(actor.count, 90) : actor.group === 'dye' ? 70 + Math.min(actor.count, 25) : 500 + actor.count * 100;
+          const score = actor.group === 'puzzle' ? 99900 + Math.min(actor.count, 90) : 500 + actor.count * 100;
           await request('/api/arcade/score', { cookie, category: `${actor.group}-score`, body: { game: actor.group, mode, score } });
         }
       }
     }
     await setPhase('mixed-150');
     const started = performance.now(); const deadline = started + seconds * 1000;
-    const durationByGroup = { fx: 2000, campus: 6000, fishing: 2000, danmaku: 10000, puzzle: 10000, dye: 10000 };
+    const durationByGroup = { fx: 2000, campus: 6000, fishing: 2000, danmaku: 10000, puzzle: 10000 };
     await Promise.all(actors.map(async actor => {
       let due = started + (actor.index * 97) % durationByGroup[actor.group];
       while (due < deadline) {
@@ -222,7 +221,7 @@ async function exercise() {
     await Promise.all(actors.map(actor => request('/api/arcade/score', { cookie: actor.cookie, category: 'simultaneous-score', body: { game: 'puzzle', mode: 'winter', score: 99900 - actor.index } })));
     await setPhase('verify');
     const summary = (await request('/__loadtest/summary', { category: 'control' })).data;
-    if (summary.users !== 150 || summary.boundCodes !== 150 || summary.fxAccounts !== 40 || summary.fishingAccounts !== 25 || summary.boards['puzzle:winter'] !== 150) throw new Error('Final user/account/score counts differ');
+    if (summary.users !== 150 || summary.boundCodes !== 150 || summary.fxAccounts !== distribution.fx || summary.fishingAccounts !== distribution.fishing || summary.boards['puzzle:winter'] !== 150) throw new Error('Final user/account/score counts differ');
     const persisted = JSON.parse(fs.readFileSync(path.join(runDir, 'data/state.json')));
     if (Object.keys(persisted.users).length !== 150 || Object.keys(persisted.arcade_scores['puzzle:winter']).length !== 150) throw new Error('Persistence check failed');
     const metrics = (await request('/__loadtest/metrics', { category: 'control' })).data;

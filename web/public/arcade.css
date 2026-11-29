@@ -11,7 +11,6 @@
 .ticket-bullet { --paper: #cdc8e4; --ink: #38334d; }
 .ticket-lake { --paper: #b8d2c6; --ink: #304b49; }
 .ticket-workshop { --paper: #e2cba1; --ink: #4c402c; }
-.ticket-dye { --paper: #e6bac0; --ink: #573b43; }
 .arcade-ticket a { position: relative; isolation: isolate; display: grid; align-content: start; gap: 5px; min-height: 132px; height: 100%; padding: 14px 14px 14px 52px; overflow: hidden; color: var(--ink); background: var(--paper); border: 1px solid var(--paper); text-decoration: none; }
 .arcade-ticket a:is(:hover, :focus-visible) { outline: 2px solid var(--paper); outline-offset: 3px; }
 .ticket-number { position: absolute; inset: 0 auto 0 0; display: grid; width: 40px; place-items: center; border-right: 1px dashed currentColor; font: 700 21px/1 Georgia, SimSun, serif; }
@@ -41,7 +40,6 @@
 .ticket-bullet { --surface: #29263d; --art: url('/assets/taisei/wriggle-portrait.svg'); }
 .ticket-lake { --surface: #233940; --art: url('/assets/taisei/cirno-portrait.svg'); }
 .ticket-workshop { --surface: #402a32; --art: url('/assets/taisei/reimu-portrait.svg'); }
-.ticket-dye { --crop: 22%; }
 .ticket-tuxun {
   --paper: #d4cbad;
   --surface: #303c3a;
